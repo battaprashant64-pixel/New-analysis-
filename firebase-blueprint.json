@@ -1,0 +1,163 @@
+{
+  "entities": {
+    "UserSubscriptionProfile": {
+      "title": "UserSubscriptionProfile",
+      "description": "Authenticated learner profile storing 1-month free trial start, ₹1,299/mo Pro plan status, preferred learning language, and analysis counter.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Learner display name."
+        },
+        "email": {
+          "type": "string",
+          "description": "Optional verified email from Google Sign-In."
+        },
+        "planStatus": {
+          "type": "string",
+          "enum": ["trial", "pro_monthly", "expired"],
+          "description": "Current membership status: 30-day free trial, ₹1,299/month Pro, or expired."
+        },
+        "trialStartedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server timestamp (FieldValue.serverTimestamp()) when 1-month free trial began."
+        },
+        "trialEndsAtMillis": {
+          "type": "integer",
+          "description": "Epoch milliseconds marking the end of the 30-day free trial."
+        },
+        "proActivatedAtMillis": {
+          "type": "integer",
+          "description": "Optional epoch milliseconds when ₹1,299/mo Pro plan was activated."
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "enum": ["hinglish", "english"],
+          "description": "Preferred explanation language for chart pattern lessons."
+        },
+        "analysesCount": {
+          "type": "integer",
+          "description": "Total number of chart screenshots analyzed by the user."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) of the last profile update."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "planStatus",
+        "trialStartedAt",
+        "trialEndsAtMillis",
+        "preferredLanguage",
+        "analysesCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChartAnalysisRecord": {
+      "title": "ChartAnalysisRecord",
+      "description": "AI-generated trading chart pattern analysis including 5-minute market direction outlook, identified pattern, and educational explanation.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "assetLabel": {
+          "type": "string",
+          "description": "Detected or user-provided chart ticker/timeframe label."
+        },
+        "patternName": {
+          "type": "string",
+          "description": "Primary candlestick or chart pattern identified on the screenshot."
+        },
+        "patternCategory": {
+          "type": "string",
+          "description": "Pattern category such as Bullish Reversal, Bearish Continuation, Consolidation."
+        },
+        "direction5Min": {
+          "type": "string",
+          "enum": ["UP", "DOWN"],
+          "description": "Educational next 5-minute directional bias (UP or DOWN)."
+        },
+        "confidencePercent": {
+          "type": "integer",
+          "description": "Pattern clarity / confidence score from 1 to 100."
+        },
+        "expectedTrendSummary": {
+          "type": "string",
+          "description": "Concise summary of the expected market direction caused by the detected pattern."
+        },
+        "whyExplanation": {
+          "type": "string",
+          "description": "Step-by-step educational explanation of why the market should move UP or DOWN."
+        },
+        "keyLevelsToWatch": {
+          "type": "string",
+          "description": "Support, resistance, and breakout confirmation levels observed in the chart."
+        },
+        "riskWarning": {
+          "type": "string",
+          "description": "Educational invalidation trigger and risk-management note."
+        },
+        "language": {
+          "type": "string",
+          "enum": ["hinglish", "english"],
+          "description": "Language in which the educational analysis was generated."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when analysis was saved."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when record was updated."
+        }
+      },
+      "required": [
+        "userId",
+        "assetLabel",
+        "patternName",
+        "patternCategory",
+        "direction5Min",
+        "confidencePercent",
+        "expectedTrendSummary",
+        "whyExplanation",
+        "keyLevelsToWatch",
+        "riskWarning",
+        "language",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserSubscriptionProfile"
+      },
+      "description": "Per-user subscription, 30-day free trial metadata, and learning preferences."
+    },
+    "/users/{userId}/analyses/{analysisId}": {
+      "schema": {
+        "$ref": "#/entities/ChartAnalysisRecord"
+      },
+      "description": "User's saved trading chart pattern analyses and educational explanations."
+    }
+  }
+}

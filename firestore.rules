@@ -1,0 +1,126 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             data.planStatus is string && data.planStatus in ['trial', 'pro_monthly', 'expired'] &&
+             data.trialStartedAt is timestamp && data.trialStartedAt <= request.time &&
+             data.trialEndsAtMillis is int && data.trialEndsAtMillis > 0 &&
+             (!('proActivatedAtMillis' in data) || (data.proActivatedAtMillis is int && data.proActivatedAtMillis > 0)) &&
+             data.preferredLanguage is string && data.preferredLanguage in ['hinglish', 'english'] &&
+             data.analysesCount is int && data.analysesCount >= 0 && data.analysesCount <= 1000000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidChartAnalysis(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.assetLabel is string && data.assetLabel.size() >= 1 && data.assetLabel.size() <= 80 &&
+             data.patternName is string && data.patternName.size() >= 1 && data.patternName.size() <= 100 &&
+             data.patternCategory is string && data.patternCategory.size() >= 1 && data.patternCategory.size() <= 60 &&
+             data.direction5Min is string && data.direction5Min in ['UP', 'DOWN'] &&
+             data.confidencePercent is int && data.confidencePercent >= 1 && data.confidencePercent <= 100 &&
+             data.expectedTrendSummary is string && data.expectedTrendSummary.size() >= 1 && data.expectedTrendSummary.size() <= 350 &&
+             data.whyExplanation is string && data.whyExplanation.size() >= 1 && data.whyExplanation.size() <= 3000 &&
+             data.keyLevelsToWatch is string && data.keyLevelsToWatch.size() <= 700 &&
+             data.riskWarning is string && data.riskWarning.size() <= 500 &&
+             data.language is string && data.language in ['hinglish', 'english'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && request.auth.uid == userId && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'planStatus', 'trialStartedAt',
+                         'trialEndsAtMillis', 'preferredLanguage', 'analysesCount',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'email', 'planStatus', 'trialStartedAt',
+                         'trialEndsAtMillis', 'proActivatedAtMillis', 'preferredLanguage',
+                         'analysesCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().planStatus == 'trial' &&
+                       incoming().analysesCount == 0 &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().trialStartedAt == existing().trialStartedAt &&
+                       incoming().trialEndsAtMillis == existing().trialEndsAtMillis && (
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['preferredLanguage', 'displayName', 'updatedAt'])) ||
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['analysesCount', 'updatedAt']) &&
+                          incoming().analysesCount == existing().analysesCount + 1) ||
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['planStatus', 'proActivatedAtMillis', 'updatedAt']) &&
+                          incoming().planStatus in ['pro_monthly', 'expired'])
+                       );
+
+      allow delete: if false;
+
+      match /analyses/{analysisId} {
+        allow get: if isSignedIn() && request.auth.uid == userId && isValidId(userId) && isValidId(analysisId);
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(analysisId) &&
+                         request.auth.uid == userId &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'assetLabel', 'patternName', 'patternCategory',
+                           'direction5Min', 'confidencePercent', 'expectedTrendSummary',
+                           'whyExplanation', 'keyLevelsToWatch', 'riskWarning',
+                           'language', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'assetLabel', 'patternName', 'patternCategory',
+                           'direction5Min', 'confidencePercent', 'expectedTrendSummary',
+                           'whyExplanation', 'keyLevelsToWatch', 'riskWarning',
+                           'language', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidChartAnalysis(incoming());
+
+        allow update: if false;
+
+        allow delete: if isSignedIn() &&
+                         request.auth.uid == userId &&
+                         isValidId(userId) &&
+                         isValidId(analysisId);
+      }
+    }
+  }
+}
