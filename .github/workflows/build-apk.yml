@@ -1,0 +1,1 @@
+name: Build APK, on: push, branches:, jobs: build, runs-on: ubuntu-latest, steps.uses: actions/checkout@v4, और नीचे एक और लाइन: uses: actions/setup-java@v4 with: java-version: 17, distribution: temurin.
